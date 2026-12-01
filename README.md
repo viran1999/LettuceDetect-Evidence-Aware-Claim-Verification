@@ -151,11 +151,11 @@ The repository includes a PowerShell launcher, `start_lettuce.ps1`, for starting
 
 From the repository root, create the virtual environment and install the project:
 
-`@T`T@@powershell
+```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e .
-`@T`T@@
+```
 
 Make sure Ollama is installed. The launcher looks for the `ollama` command in PATH and also checks the standard Windows installation locations.
 
@@ -163,9 +163,9 @@ Make sure Ollama is installed. The launcher looks for the `ollama` command in PA
 
 Open PowerShell in the repository root and run:
 
-`@T`T@@powershell
+```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start_lettuce.ps1
-`@T`T@@
+```
 
 #### What Happens When It Runs
 
