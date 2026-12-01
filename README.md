@@ -137,6 +137,51 @@ source .venv/bin/activate
 pip install -e .
 ```
 
+### Launch the Enhanced Application (Windows)
+
+The repository includes a PowerShell launcher, `start_lettuce.ps1`, for starting the enhanced LettuceDetect Streamlit application on Windows.
+
+#### Prerequisites
+
+- Python 3.11 or later
+- Ollama for Windows installed
+- The project dependencies installed in the repository's `.venv` virtual environment
+
+#### Prepare the Environment
+
+From the repository root, create the virtual environment and install the project:
+
+`@T`T@@powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e .
+`@T`T@@
+
+Make sure Ollama is installed. The launcher looks for the `ollama` command in PATH and also checks the standard Windows installation locations.
+
+#### Run the Launcher
+
+Open PowerShell in the repository root and run:
+
+`@T`T@@powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start_lettuce.ps1
+`@T`T@@
+
+#### What Happens When It Runs
+
+The launcher performs the startup steps automatically:
+
+1. Checks that the repository's `.venv` Python executable and `demo/streamlit_demo.py` exist.
+2. Locates Ollama and checks whether its local server is responding at `http://127.0.0.1:11434`. If the server is not running, it starts it and waits for it to become ready.
+3. Checks whether the `qwen2.5:0.5b-instruct` model is available locally. If it is missing, the launcher downloads it through Ollama.
+4. Sends a short request to Ollama to load the Qwen model into memory. The launcher sets `keep_alive` to `-1`, so the model remains loaded until the Ollama server is restarted or the model is otherwise unloaded.
+5. Sets `LETTUCE_VERIFIER=enhanced` and `DECOMPOSITION_MODEL=qwen2.5:0.5b-instruct` for the application process.
+6. Starts the Streamlit application using the repository's virtual-environment Python interpreter, with Streamlit's file watcher disabled.
+
+Once startup completes, the LettuceDetect interface opens in the browser. Keep the PowerShell window open while using the application. Press **Ctrl+C** in that window to stop Streamlit.
+
+The launcher does not create the virtual environment or install Python dependencies; complete the preparation steps above before running it.
+
 ### Run Baseline Evaluation
 
 After preparing the RAGTruth dataset:
