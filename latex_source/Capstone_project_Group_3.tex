@@ -14,6 +14,12 @@
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage{xurl}
+\usepackage{caption}
+\captionsetup[figure]{
+    font=normalsize,
+    labelfont=normalsize
+}
+
 \urlstyle{same}
 \begin{document}
 
@@ -33,20 +39,22 @@ Vancouver, British Columbia, Canada
 \begin{abstract}
 Retrieval-Augmented Generation (RAG) improves the factual reliability of large language models by incorporating external knowledge; however, generated responses may still contain unsupported or contradictory information. This research enhances LettuceDetect by introducing an evidence-aware claim verification framework. Initially, semantic evidence retrieval using sentence embeddings and cosine similarity was evaluated to assess its effectiveness in identifying relevant source passages. Based on these experiments, Hybrid Evidence Ranking v2 was developed, combining TF-IDF lexical similarity, semantic similarity, and claim-aware signals for numerical, temporal, and structured information. Retrieved evidence is subsequently used for span-aware atomic claim verification through Natural Language Inference (NLI).
 
-Experimental evaluation was conducted using the RAGTruth dataset across question answering, summarization, and data-to-text generation tasks. Initial cosine-similarity ranking achieved 43.33\% Precision@1 on 30 examples. On a different evaluation consisting of 88 claims, Hybrid v1 achieved 68.18\%, 87.50\%, and 77.27\% respectively. The proposed Hybrid v2 performed better with 81.82\% Precision@1, 92.05\% Hit@3 and 86.93\% MRR@3. The first results demonstrate an increased ability to recover evidence. The framework further analyses the retrieved evidence using atomic claim decomposition and multi-evidence NLI verification to classify the claims as Supported, Partially Supported, Contradicted, Unverifiable or Needs Review. This facilitates interpretable claim-level assessments beyond the initial span detection.
+Experimental evaluation was conducted using the RAGTruth dataset across question answering, summarization, and data-to-text generation tasks. Initial cosine-similarity ranking achieved 43.33\% Precision@1 on 30 examples. On a different evaluation consisting of 88 claims, Hybrid v1 achieved 68.18\%, 87.50\%, and 77.27\% respectively. The proposed Hybrid v2 performed better with 81.82\% Precision@1, 92.05\% Hit@3 and 86.93\% MRR@3. The first results demonstrate an increased ability to recover evidence. The framework further analyses the retrieved evidence using atomic claim decomposition and NLI verification to classify the claims as Supported, Partially Supported, Contradicted, Unverifiable or Needs Review. This facilitates interpretable claim-level assessments beyond the initial span detection.
 \end{abstract}
 
 \clearpage
 \section{Introduction}
-Large Language Models (LLMs) are more often used for question and answering, information retrieval, and content generation kind of activities. However, the information which produce by these models are not always accurate. Some generated responses may contain incorrect facts, while others introduce details that cannot be identified as retrieved from reliable source. These issues, commonly identifies as hallucinations. Retrieval-Augmented Generation (RAG) is a system which has introduced to address this problem by supplying language models with information from external source documents. Even this gives the model access to relevant material, it does not prevent the generation of incorrect or unsupported statements which contains halusination.
+Large Language Models (LLMs) are more often used for question and answering, information retrieval, and content generation kind of activities. However, the information which produce by these models are not always accurate. Some generated responses may contain incorrect facts, while others introduce details that cannot be identified as retrieved from reliable source. These issues, commonly identifies as hallucinations. Retrieval-Augmented Generation (RAG) is a system which has introduced to address this problem by supplying language models with information from external source documents \cite{niu2024ragtruth,es2024ragas}.Even this gives the model access to relevant material, it does not prevent the generation of incorrect or unsupported statements which contains halusination \cite{niu2024ragtruth,zhang2025faithfulrag}.
 
-Detecting hallucinations is therefore an important part of improving RAG systems. LettuceDetect uses transformer-based models to identify suspicious portions of generated responses. It contains a span-level predictions which help to locate possible errors without identifying the entire response as incorrect. However, identifying probable halucinated text and establishing its factual correctness are different tasks. A claim may be have conflictions with a source documents, contain information that was never provided, or it may contains a mixture of both correct and incorrect facts. In order to identify these differences it requires a deep review on the original evidence without simply relying only on the detected spans. 
+Detecting hallucinations is therefore an important part of improving RAG systems. LettuceDetect uses transformer-based models to identify suspicious portions of generated responses \cite{kovacs2025lettucedetect,warner2024modernbert}. It contains a span-level predictions which help to locate possible errors without identifying the entire response as incorrect. However, identifying probable halucinated text and establishing its factual correctness are different tasks. A claim may be have conflictions with a source documents, contain information that was never provided, or it may contains a mixture of both correct and incorrect facts. In order to identify these differences it requires a deep review on the original evidence without simply relying only on the detected spans. 
 
-For this reason, we first investigated how relevant evidence could be retrieved from the source documents. At the initial stage we used (TF-IDF) cosine similarity, which ranked the  passages according to the words they contains related to the claim. As the next step we also  used semantic retrieval using sentence embeddings and cosine similarity. When it comes to the semantic matching it was very useful for finding passages that discussed the same subject without using much identical words. However, relevance did not always translate into factual usefulness. As an example when considering a generated claim stating that a “restaurant provides free Wi-Fi” while its source record explicitly says "WiFi: no." A passage discussing the restaurant's facilities may appear semantically relevant without providing the particular detail needed to challenge the claim. Similarly, difficulties arise with dates, quantities, and other structured information. These cases showed why relying only on lexical overlap or semantic similarity would be insufficient for our verification task. 
+For this reason, we first investigated how relevant evidence could be retrieved from the source documents. At the initial stage we used (TF-IDF) cosine similarity, which ranked the  passages according to the words they contains related to the claim \cite{manning2008ir}. As the next step we also  used semantic retrieval using sentence embeddings and cosine similarity\cite{reimers2019sentencebert}. When it comes to the semantic matching it was very useful for finding passages that discussed the same subject without using much identical words. However, relevance did not always translate into factual usefulness. As an example when considering a generated claim stating that a “restaurant provides free Wi-Fi” while its source record explicitly says "WiFi: no." A passage discussing the restaurant's facilities may appear semantically relevant without providing the particular detail needed to challenge the claim. Similarly, difficulties arise with dates, quantities, and other structured information. These cases showed why relying only on lexical overlap or semantic similarity would be insufficient for our verification task. 
 
 We subsequently developed Hybrid Evidence Ranking v2 to combine the strengths of these retrieval methods. Alongside TF-IDF and semantic similarity, the ranking process considers additional signals related to numbers, dates, and structured attributes. The objective is to place passages containing useful factual information ahead of passages that are merely related to the topic. The ranking component is integrated with LettuceDetect so that evidence can be retrieved for claims associated with suspicious text spans.
 
-In order to conduct all the experiments we have used RAGTruth, which includes data types such as question answering, summarization, and data-to-text. According to the initial comparison conducted using 30 examples, cosine-similarity-based semantic retrieval achieved 43.33\% Precision@1. After that we conducted a separate comparison of Hybrid v1 and Hybrid v2 we have developed using another 88 claims. According to that experiment Hybrid v2 achieved 81.82\% Precision@1, compared with 68.18\% for hybrid v1. Its Hit@3 and MRR@3 scores reached 92.05\% and 86.93\%, respectively. These results reflects that Hybrid v2 more frequently placed useful evidence near the top of the ranked passages. The evaluation used human judgments on development data.
+In order to conduct all the experiments we have used RAGTruth, which includes data types such as question answering, summarization, and data-to-text \cite{niu2024ragtruth}. According to the initial comparison conducted using 30 examples, cosine-similarity-based semantic retrieval achieved 43.33\% Precision@1. After that we conducted a separate comparison of Hybrid v1 and Hybrid v2 we have developed using another 88 claims. According to that experiment Hybrid v2 achieved 81.82\% Precision@1, compared with 68.18\% for hybrid v1. Its Hit@3 and MRR@3 scores reached 92.05\% and 86.93\%, respectively. These results reflects that Hybrid v2 more frequently placed useful evidence near the top of the ranked passages. The evaluation used human judgments on development data.
+
+The conceptual comparison of the original approach and the enhanced approaches is compared in Fig.~\ref{fig:conceptual comparison}.
 
 The main contributions of this project as follows
 
@@ -68,7 +76,7 @@ The main contributions of this project as follows
 \begin{figure}[H]
 \centerline{\includegraphics[width=\columnwidth]{figures/Conceptual comparison of the original and enhanced approaches.png}}
 \caption{Conceptual comparison of the original and enhanced approaches.}
-\label{fig}
+\label{fig:conceptual comparison}
 \end{figure}
 
 %-------------------------------------------------------------------
@@ -85,27 +93,31 @@ RAGTruth is a benchmark that lets us study hallucination in retrieval-augmented 
     \label{fig:baseline_architecture}
 \end{figure}
 
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.8\columnwidth]{figures/background_images/hybrid_v2.png}
+    \caption{Architecture of Hybrid Evidence Ranking v2.}
+    \label{fig:hybrid_architecture}
+\end{figure}
+
 \subsection{Token Classification with LettuceDetect}
 LettuceDetect treats the hallucination detection as a token classification task. It is constructed as is illustrated in Fig.~\ref{fig:baseline_architecture}. The context, the question and the answer are all combined to form an input that is read by a transformer encoder. Next a classification layer assigns a probability of hallucination to every answer token \cite{kovacs2025lettucedetect}. If there are any tokens that are near each other within a certain limit, they are clustered together as a span with a confidence score \cite{kovacs2025lettucedetect}. The base model has been constructed on ModernBERT. It can handle up to 8,192 tokens \cite{warner2024modernbert}. The base model on RAGTruth has F1 scores of  76.07\% and 55.44\% at the example-level and span-levels, respectively \cite{kovacs2025lettucedetect}. But this assessment only provides information about where a hallucination could occur. It does not show the source passage that conflicts with it and it does not tell you why that span got flagged \cite{kovacs2025lettucedetect}.
 
 \subsection{Lexical and Semantic Evidence Retrieval}
-The Lexical method is called Term Frequency- Inverse Document Frequency (TF-IDF). It determines how much the claim is similar to a piece of text based on the words they have in common. The weight of the word is proportional to the number of occurrences in many passages, and to the number of passages with very few occurrences in the rare words \cite{manning2008ir}. However, TF.IDF is not very effective when there are different words for the same thing \cite{manning2008ir,reimers2019sentencebert}.
+The system will search for relevant passages of the source to provide an explanation for a flagged span The Lexical method is called Term Frequency- Inverse Document Frequency (TF-IDF). It determines how much the claim is similar to a piece of text based on the words they have in common. The weight of the word is proportional to the number of occurrences in many passages, and to the number of passages with very few occurrences in the rare words \cite{manning2008ir}. However, TF-IDF is not very effective when there are different words for the same thing \cite{manning2008ir,reimers2019sentencebert}.
 
-In our project, we use All-MiniLM-L6-v2 to create 384‑dimensional embeddings \cite{sentence_transformers_all_minilm_l6_v2}. Both TF-IDF and semantic retrieval are combined in Hybrid Evidence Ranking v2 \cite{capstone_project_repository}.The architecture of it is presented in Fig.~\ref{fig:hybrid_architecture}. Each passage is provided with a semantic score, a TF–IDF score, and an evidence signal which is established via matching across fields, years, and numbers(fields like Wifi, Parking). The three scores are normalized and weighted in the following proportions (0.40, 0.30, 0.30) \cite{capstone_project_repository}. The system deletes near duplicates and forward the best three passages for verification \cite{capstone_project_repository}. 
-
-\begin{figure}[!t]
-    \centering
-    \includegraphics[width=\columnwidth]{figures/background_images/hybrid_v2.png}
-    \caption{Architecture of Hybrid Evidence Ranking v2.}
-    \label{fig:hybrid_architecture}
-\end{figure}
+TF-IDF is not very effective when there are different words for the same thing. In our project, we use All-MiniLM-L6-v2 to create 384‑dimensional embeddings \cite{sentence_transformers_all_minilm_l6_v2}. But even if the precise numbers, dates or details are not included, semantic retrieval is still capable of locating passages that contain the topic. Both TF-IDF and semantic retrieval are combined in Hybrid Evidence Ranking v2 \cite{capstone_project_repository}. The architecture of it is presented in Fig.~\ref{fig:hybrid_architecture}. Each passage is provided with a semantic score, a TF–IDF score, and an evidence signal which is established via matching across fields, years, and numbers(fields like Wifi, Parking). The three scores are normalized and weighted in the following proportions (0.40, 0.30, 0.30) \cite{capstone_project_repository}. The system deletes near duplicates and forward the best three passages for verification \cite{capstone_project_repository}. 
 
 \subsection{Natural Language Inference}
 Natural language inference (NLI) decides how a hypothesis relates to a premise \cite{bowman2015snli,williams2018multinli}. It employs three labels: entailment, contradiction and neutral \cite{bowman2015snli,williams2018multinli}. In our project, each of the retrieved texts is the premise while each of the atomic claims serves as the hypothesis \cite{capstone_project_repository}. We use the verifier based on cross-encoder/nli-MiniLM2-L6-H768 \cite{crossencoder_nli_minilm2_l6_h768}. A cross-encoder processes both texts at the same time, thus can recognize the inter-relationship between the words in the texts \cite{crossencoder_nli_minilm2_l6_h768,
 reimers2019sentencebert}.
 
 \subsection{Atomic Claim Decomposition with a Local Language Model}
-The atomic facts consist of exactly one fact, and are verifiable independently \cite{min2023factscore}. We apply Qwen2.5-0.5B-Instruct on claim splitting into facts in our project \cite{qwen25_05b_modelcard}. Ollama \cite{ollama_api} is a locally running model named Qwen2.5-0.5B-Instruct \cite{qwen25_05b_modelcard}. The span-aware verifier only maintains facts that are relevant to the marked span in the text, and verifies each fact based on evidence. The fact whose NLI probability (confidence) is lower than 0.80 will be considered as Unverifiable. The labels in the fact are then aggregated and a judgement is drawn: Supported, Contradicted, Partially Supported, Unverifiable or Needs Review. Needs Review is called when evidence conflict occurs or there is no evidence found \cite{capstone_project_repository}.
+Facts may be present in more than one sentence and some facts may be false. An atomic fact is an information item and can be checked independently [11]. The idea is taken to evaluate the produced text in a fact-by-fact way in FActScore. \cite{min2023factscore}. We apply Qwen2.5-0.5B-Instruct on claim splitting into facts in our project \cite{qwen25_05b_modelcard}. Ollama \cite{ollama_api} is a locally running model named Qwen2.5-0.5B-Instruct \cite{qwen25_05b_modelcard}. The span-aware verifier only maintains facts that are relevant to the marked span in the text, and verifies each fact based on evidence. The fact whose NLI probability (confidence) is lower than 0.80 will be considered as Unverifiable. The labels in the fact are then aggregated and a judgement is drawn: Supported, Contradicted, Partially Supported, Unverifiable or Needs Review. Needs Review is called when evidence conflict occurs or there is no evidence found \cite{capstone_project_repository}.
+
+\subsection{Evidence Ranking Metrics}
+The system of evidence retrieval is evaluated by four rankings, that is, the effectiveness of the system for searching and ranking the evidence source passages 
+\cite{manning2008ir,voorhees1999trec8qa}. If the most relevant document is included in the top-ranked document, it will be the Precision at 1 (P@1). Hit@3 is used to determine whether any of the top 3 hits has a relevant passage. Precision at 3 (P@3) is used to show the percentage of relevant passages in the top 3 hits. Mean Reciprocal Rank at 3 (MRR@3): If there is a relevant passage then its rank is assigned as 1, 0.5, 0.33, or 0, depending on which rank of the top 3 passages has a relevant passage in it, otherwise 0 if it is not in the top 3. All of the claims are counted and the average is used to compute the scores. If the first hit in the passage is on the rank position equal to 2 then P@1 = 0, Hit@3 = 1 and MRR@3 = 0.5. The following metrics are used for comparison of the evidence-ranking approaches in Section V.
 
 
 \clearpage
@@ -152,7 +164,7 @@ Thus, this work is designed to fill this gap by combining lightweight token-leve
 \section{METHODOLOGY}
 This research builds on the LettuceDetect framework by introducing an Evidence-aware Claim Verification procedure. Three experiments were performed with the RAGTruth benchmark, which includes generated responses, source information, and spans of hallucinations for the Question Answering (QA), Data-to-Text (Data2Txt), and Summarization tasks\cite{niu2024ragtruth}. With no fine-tuning, the pretrained LettuceDetect model, which uses the ModernBERT architecture, was used to detect parts of generated responses that are likely to be hallucinatory \cite{kovacs2025lettucedetect,warner2024modernbert,krlabs2025lettucedetectcheckpoint}. The system then extracts each span detected sentence from the system for further verification.
 
-The system is based on three approaches to determine which source of passage is most relevant for a claim. (see Table~\ref{tab:evidence_ranking_weights})To compute semantic similarity, the all-MiniLM-L6-v2 sentence embedding model is used, and the degree of overlap in the set of words important to the claim and the set of words important to the source is calculated using TF-IDF \cite{reimers2019sentencebert,sentence_transformers_all_minilm_l6_v2,pedregosa2011scikit}. The top three passages are kept, and the first ranked passage is used for verification. Certain Data2Txt records contain detailed attributes in larger categories, for example garage parking under business parking, and street parking. The system memorizes the names of these categories and generates natural language sentences from the structured attributes which have been recognized to aid the verification model in understanding these categories.(see Table~\ref{tab:models_components}) 
+The system is based on semantic similarity, TF-IDF similarity and Heuristic Relevance to determine which source of passage is most relevant for a claim (see Table~\ref{tab:evidence_ranking_weights}). To compute semantic similarity, the all-MiniLM-L6-v2 sentence embedding model is used, and the degree of overlap in the set of words important to the claim and the set of words important to the source is calculated using TF-IDF \cite{reimers2019sentencebert,sentence_transformers_all_minilm_l6_v2,pedregosa2011scikit}. The top three passages are kept, and the first ranked passage is used for verification. Certain Data2Txt records contain detailed attributes in larger categories, for example garage parking under business parking, and street parking. The system memorizes the names of these categories and generates natural language sentences from the structured attributes which have been recognized to aid the verification model in understanding these categories. 
 
 %Table: Components and Weights Used in the Evidence Ranking V2 Method
 \begin{table}[!b]
@@ -189,7 +201,7 @@ such as dates and numbers \\
 \end{tabularx}
 \end{table}
 
-Qwen2.5-0.5B-Instruct is used to split a sentence into atomic facts called \textbf{atomic claims} because there can be several facts in a sentence \cite{qwen2024qwen25technical,qwen25_05b_modelcard}. It produces Json Response with set Temperature as 0 and a keep-alive of 10 minutes to make it consistent and to avoid reloading models frequently \cite{ollama_api}. MiniLM NLI matches every atomic claim to the top-ranked evidence and classifies it as paraphrasing, contradicting or lacking evidence \cite{wang2021minilmv2,crossencoder_nli_minilm2_l6_h768}. If there is a sentence with supported but undocumented claims with no contradictions, it can be considered \textbf{partially\_supported}. The final decision is related to the suspicious span of the atomic claim, ambiguous matches or irrelevant evidence are assigned \textbf{needs\_review}. (see Table~\ref{tab:experimental_environment})
+Qwen2.5-0.5B-Instruct is used to split a sentence into atomic facts called \textbf{atomic claims} because there can be several facts in a sentence \cite{qwen2024qwen25technical,qwen25_05b_modelcard}. It produces Json Response with set Temperature as 0 and a keep-alive of 10 minutes to make it consistent and to avoid reloading models frequently \cite{ollama_api}. MiniLM NLI matches every atomic claim to the top-ranked evidence and classifies it as paraphrasing, contradicting or lacking evidence \cite{wang2021minilmv2,crossencoder_nli_minilm2_l6_h768}. If there is a sentence with supported but undocumented claims with no contradictions, it can be considered \textbf{partially\_supported}. The final decision is related to the suspicious span of the atomic claim, ambiguous matches or irrelevant evidence are assigned \textbf{needs\_review}. (see Table~\ref{tab:models_components})
 
 %Table: Models and Components Used
 \begin{table}[!t]
@@ -263,11 +275,16 @@ At the initial phase we evaluate the performance of existing evidence retravel m
 
 \subsection{Preliminary Evidence Retrieval Comparison}\label{AA}
 
-During the comparison of three methods we were able to obtain below results which are reflected in figure below Fig.1. \
+During the comparison of three methods we were able to obtain below results which are reflected in figure below Fig.~\ref{fig:TF-IDF, cosine similarity, and hybrid ranking} and Table~\ref{tab:ranking_results}. Based on the finding semantic retrieval only produced kind of a marginal improvement in MRR@3 and no improvement when it comes to Precision@1 or Hit@3. Because of this reason results concluded that none of the three models are superior. \
 
-Based on the finding semantic retrieval only produced kind of a marginal improvement in MRR@3 and no improvement when it comes to Precision@1 or Hit@3. Because of this reason results concluded that none of the three models are superior. \
+These results highlight an important distinction between semantic similarity and factual usefulness. A passage may closely correspond to the topic of a claim, but fail to include the number, date, or specific attribute (or the structured attribute) that is required to substantiate the claim. This drawback has taken the concern of the importance to do adjustments to the ranking component. \
 
-For technical explanation: Make the distinction between factual usefulness and semantic similarity. A passage may closely correspond to the topic of a claim, but fail to include the number, date, or specific attribute (or the structured attribute) that is required to substantiate the claim. This drawback has taken the concern of the importance to do adjustments to the ranking component. \
+
+\begin{figure}[!b]
+\centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/preliminary_ranking.png}}
+\caption{TF-IDF, cosine similarity, and hybrid ranking}
+\label{fig:TF-IDF, cosine similarity, and hybrid ranking}
+\end{figure}
 
 \begin{table}[!b]
 \caption{TF-IDF, Cosine Similarity, and Hybrid Ranking Results}
@@ -286,11 +303,6 @@ MRR@3       & 47.78\% & 48.33\% & 47.78\% \\
 \end{tabularx}
 \end{table}
 
-\begin{figure}[!b]
-\centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/preliminary_ranking.png}}
-\caption{TF-IDF, cosine similarity, and hybrid ranking}
-\label{fig}
-\end{figure}
 
 
 \subsection{Comparative Performance of Hybrid Ranking v1 and v2}\label{AA}
@@ -298,14 +310,14 @@ MRR@3       & 47.78\% & 48.33\% & 47.78\% \\
 \begin{figure}[!t]
 \centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/v1_v2_ranking.png}}
 \caption{Hybrid v1 versus Hybrid v2}
-\label{fig}
+\label{fig:Hybrid v1 versus Hybrid v2}
 \end{figure}
 
-Along with the above model comparison results we have developed the hybrid V2 model and conducted the evaluation process using 300 RAGTruth training responses, which included 100 responses from each task type. Based on the experiment LettuceDetect detected 270 candidate hallucinated spans. The relevance review covered 92 distinct claims while 88 had complete, assessable paired results and were retained for comparison. Fig. 5 and Table 5 compares the performance of hybrid V1 and hybrid v2 models we have developed. \
+Along with the above model comparison results we have developed the hybrid V2 model and conducted the evaluation process using 300 RAGTruth training responses, which included 100 responses from each task type. Based on the experiment LettuceDetect detected 270 candidate hallucinated spans. The relevance review covered 92 distinct claims while 88 had complete, assessable paired results and were retained for comparison.Fig.~\ref{fig:Hybrid v1 versus Hybrid v2} and Table~\ref{tab:hybrid_comparison} compares the performance of hybrid V1 and hybrid v2 models we have developed. \
 
 Both ranking versions processed the same claims, making the results directly comparable within the evaluated sample. \
 
-In the above figure Precision@1 reflects how highest-ranked passage useful to checking the claim. Under this benchmark Hybrid v2 returned relevant top-ranked evidence for 72 claims out of 88 claims, while hybrid v1 returned 60 out of 88 claims. \
+In the above Fig.~\ref{fig:Hybrid v1 versus Hybrid v2} Precision@1 reflects how highest-ranked passage useful to checking the claim. Under this benchmark Hybrid v2 returned relevant top-ranked evidence for 72 claims out of 88 claims, while hybrid v1 returned 60 out of 88 claims. \
 
 Next the improvement in Precision@3 reflects that in hybrid v2 model it also increased the proportion of relevent passages among the first three ranked passages. This causes to downstream verification because it allows verifier to inspect multiple candidate passages without only relying on the first result. \
 
@@ -335,7 +347,7 @@ Precision@3 & 53.03\% & 68.56\% & +15.53 pp \\
 \begin{figure}[!t]
 \centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/task_precision.png}}
 \caption{Precision@1 by RAGTruth task}
-\label{fig}
+\label{fig:Precision@1 by RAGTruth task}
 \end{figure}
 
 
@@ -358,22 +370,20 @@ Summary & 24 & 95.83\% & 100.00\% \\
 
 The 88 paired claims comprised 24 question-answering claims, 40 data-to-text claims, and 24 summarization claims. \
 
-The largest gain occurred in question answering: 25 percentage points. In terms of claim counts, useful top-ranked passages increased from 11 to 17 out of 24. See Fig. 6 and Table VI. \
+The largest gain occurred in question answering: 25 percentage points. In terms of claim counts, useful top-ranked passages increased from 11 to 17 out of 24. (See Fig.~\ref{fig:Precision@1 by RAGTruth task} and Table~\ref{tab:ragtruth_task_results}) \
 
 Data2Txt improved by 12.5 percentage points, corresponding to an increase from 26 to 31 useful top-ranked passages out of 40. Summarization increased from 23 to 24 useful top-ranked passages. The distinction between the tasks is important. When considering structured task types like data to text those records can contain field-value information such as Boolean values, while question-answering task type evidence requires resolving more varied relationships between claims and passages. \
 
-\subsection{Evidence Relevance Assessments  }
-
-
+\subsection{Evidence Relevance Assessments}
 
 The relevance assessment contained 547 unique claim-passage judgments. Usually it identifies a specific passage  as useful if it helps to verify a claim, without simply considering it discussing the same topic. \ 
 
-Evidence usefulness does not necessarily establish full claim verification. For example, there might be an evidence which is supporting only one proposition of the claim within a multi-part claim. Still it considered as useful evidence even if another proposition of the claim remains unresolved. \ 
+Evidence usefulness does not necessarily establish full claim verification. For example, there might be an evidence which is supporting only one proposition of the claim within a multi-part claim. Still it considered as useful evidence even if another proposition of the claim remains unresolved. Refer to Fig.~\ref{fig:Relevance judgments} and Table~\ref{tab:evidence_outcome}. for more sumarized details. \ 
 
 \begin{figure}[!http]
 \centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/relevance_judgments.png}}
 \caption{Relevance judgments}
-\label{fig}
+\label{fig:Relevance judgments}
 \end{figure}
 
 
@@ -404,7 +414,7 @@ At the first evidence position, the comparison produced the following outcomes. 
 \begin{figure}[!b]
 \centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/paired_rank1_outcomes.png}}
 \caption{Paired top-ranked evidence outcomes}
-\label{fig}
+\label{fig:Paired top-ranked evidence outcomes}
 \end{figure}
 
 \begin{table}[!t]
@@ -425,7 +435,7 @@ Total            & 88 \\
 \end{tabularx}
 \end{table}
 
-The predominance of ties shows that the two ranking implementations behaved similarly on many evaluated claims. Results  of v2 not guarantee that all the claims are beniffited from its improvements.Hoever when comparing it with the v1 it has better performance and as per the results hybrid v2 is nearly performs four times better than the hybrid v1. \
+The predominance of ties shows that the two ranking implementations behaved similarly on many evaluated claims. Results  of v2 not guarantee that all the claims are beniffited from its improvements.Hoever when comparing it with the v1 it has better performance and as per the results reflect in Fig.~\ref{fig:Paired top-ranked evidence outcomes} and Table~\ref{tab:paired_evidence}. hybrid v2 is nearly performs four times better than the hybrid v1. \
 
 
 \subsection{Uncertainty in Ranking Improvements}\label{AA}
@@ -436,13 +446,13 @@ As per the numbers all the four intervals lie above zero, This indicating a posi
 
 The intervals account for variation across the evaluated source examples, but they do not account for possible errors in the relevance annotations or establish held-out test performance. Overall the results show that Hybrid v2 retrieved more useful evidence.\ 
 
-The preliminary assessment revealed that the integrated ecosystem was able to produce evidence-based verification decisions. But a large number of claims (62.8\%) were deemed Unverifiable. These were later found to be challenging for the interpretation of structured evidence, including the results of the WiFi and RestaurantsTakeOut attributes.\
+The preliminary assessment revealed that the integrated ecosystem was able to produce evidence-based verification decisions. But a large number of claims (62.8\%) were deemed Unverifiable. These were later found to be challenging for the interpretation of structured evidence.  Refer ~\ref{fig:Metric differences and confidence intervals} and Table ~\ref{tab:confidence_interval}  \
 
 
 \begin{figure}[!b]
 \centerline{\includegraphics[width=\columnwidth]{figures/evaluation_images/metric_delta_intervals.png}}
 \caption{Metric differences and confidence intervals}
-\label{fig}
+\label{fig:Metric differences and confidence intervals}
 \end{figure}
 
 \begin{table}[!t]
@@ -463,7 +473,7 @@ Precision@3 & +15.53 pp & +7.95 to +23.11 \\
 \end{tabularx}
 \end{table}
 
- In some instances, the NLI model did not detect any contradictions even after it retrieved relevant evidence from the ranking layer. Another seven responses were also failed in the execution phase because of timeouts in the Qwen claim decomposition stage. \ 
+In some instances, the NLI model did not detect any contradictions even after it retrieved relevant evidence from the ranking layer. Another seven responses were also failed in the execution phase because of timeouts in the Qwen claim decomposition stage. \ 
 
 Additional enhancements to the framework followed, followed by a second evaluation which showed improvements in how the verification is handled and if executed successfully, reliability of the execution. From this improvement unverified decreased from 62.8\% to 40.0\%. There were around 135 claim claims marked as required further review, 108 were marked as Unverifiable, 8 as Supported, and 2 were marked as having verified errors, of the 270 evaluated claim instances. In addition, all 300 responses were successfully processed, as opposed to the seven response-level timeouts that were seen in the first evaluation. \ 
 
@@ -479,7 +489,7 @@ This study was undertaken primarily to investigate whether, in addition to find 
 
 The constant finding was that the nature of the source evidence had an impact on the verification. In controlled Data2Txt experiments, the number of correctly predicted NLIs rose from 1 out of 6 to 6 out of 6 when the attributes of restaurants were natural-language-stated. The ambience attributes result went from zero of six for the first set of grouped parking and ambience attributes to six out of six for the second set. The improvement makes sense: if the field has an isolated value like "street: True", that's not going to tell the verifier what the field is, but having the value "BusinessParking" provides that context. Five synthetic case studies and three real cases were also used to test the performance of the approach on the evidence-ranking task, in many cases pushing them to the very top of the ranking. The results confirm that it makes sense to keep the context and normalize the structured input attributes. These, however, were small purpose-built tests and not a random sample of RAGTruth, and so cannot conclude that there is a statistically valid improvement in precision, recall, or F1 for all three tasks\cite{niu2024ragtruth}.
 
-e relevance guarantee was yet another valuable and beneficial outcome of the task. The best scored passage in a Data2Txt example, business parking, was about the environment of the restaurant. In the initial development, the system gave Contradicted to the flagged parking statement even though the evidence does not address it. The relevance check changed the final status to needs\_review and did not imply that it is a certain judgment. This is an example of a potential pitfall that may be overlooked when both ranking and inference are viewed as equals. It is possible for a passage to rank as the best passage among the available choices, and still not be sufficient to support an inference. Likewise, the QA demonstration accurately pointed out that there was an inconsistency between an answer that stated that France has a population of 69 million and evidence that stated that France' population is 67 million. The cases indicate the value of looking at intermediate decisions; they should be seen as illustrative of decisions, not as evidence of generalization.
+The relevance guarantee was yet another valuable and beneficial outcome of the task. The best scored passage in a Data2Txt example, business parking, was about the environment of the restaurant. In the initial development, the system gave Contradicted to the flagged parking statement even though the evidence does not address it. The relevance check changed the final status to needs\_review and did not imply that it is a certain judgment. This is an example of a potential pitfall that may be overlooked when both ranking and inference are viewed as equals. It is possible for a passage to rank as the best passage among the available choices, and still not be sufficient to support an inference. Likewise, the QA demonstration accurately pointed out that there was an inconsistency between an answer that stated that France has a population of 69 million and evidence that stated that France' population is 67 million. The cases indicate the value of looking at intermediate decisions; they should be seen as illustrative of decisions, not as evidence of generalization.
 
 The project links to work on grounding and factual consistency but has a more specific goal than some work already performed. LettuceDetect does the detection at the token level, and our extension adds post-detection verification and provides an evidence trail\cite{kovacs2025lettucedetect}. RAGAs provide reference free metrics for the general quality of retrieval-augmented generation (RAG) tasks, such as fidelity and relevance to context\cite{es2024ragas}. FaithfulRAG, however, generates conflict scenarios involving the knowledge retrieved, and the generator's internal knowledge, to boost generated answers\cite{zhang2025faithfulrag}. The approach that we take is not to retrain the answer generator and is not going to outshoot the performance of these systems. It is based on the signal processing of pre-generated answers with locally deployed parts. Before making claims of performance, it would be necessary to make a direct comparison based on the same datasets and evaluation criteria. 
 
@@ -492,7 +502,7 @@ Another six months of the project would be dedicated to testing the framework wi
 \clearpage
 \section{Conclusion}
 
-In this study, it established evidence aware claim verification technique as a part of LettuceDetect hallucination detection framework to be more effective. As per the initial tastings it has identified that TF-IDF lexical matching and cosine-similarity-based semantic retrieval alone is not sufficient enough to get better performance based on this conclusion we have developed the hybrid v2 version by further enhancing these two models. In the paired evaluation of 300 samples, MRR@3, Precision@3, and Precision@1 were improved, with Precision@1 jumping from 68.18\% to 81.82\%. The integrated implementation made an effective incorporation of evidence ranking, LettuceDetect prediction of spans, decomposing the atomic claim, and multi-evidence NLI-based verification. Some of the other improvements made increased reliability when executing and removed timeout at the response level and allowed for more moderate treatment of less than sure verification results. Even though still there's some challenges left when its comes to the structured evidences and ambiguous claims as a whole this enhanced model can use to integrating hallucination detection with evidence based verification for improved explainability and reliability in RAG systems. The results of this study provide the basis for future work in building out evidence-aware hallucination detection, with further testing against RAGTruth's ground-truth annotations needed to confirm increased overall hallucination detection accuracy. 
+In this study, it established evidence aware claim verification technique as a part of LettuceDetect hallucination detection framework to be more effective. As per the initial tastings it has identified that TF-IDF lexical matching and cosine-similarity-based semantic retrieval alone is not sufficient enough to get better performance based on this conclusion we have developed the hybrid v2 version by further enhancing these two models. In the paired evaluation of 300 samples, MRR@3, Precision@3, and Precision@1 were improved, with Precision@1 jumping from 68.18\% to 81.82\%. The integrated implementation made an effective incorporation of evidence ranking, LettuceDetect prediction of spans, decomposing the atomic claim, and NLI based verification. Some of the other improvements made increased reliability when executing and removed timeout at the response level and allowed for more moderate treatment of less than sure verification results. Even though still there's some challenges left when its comes to the structured evidences and ambiguous claims as a whole this enhanced model can use to integrating hallucination detection with evidence based verification for improved explainability and reliability in RAG systems. The results of this study provide the basis for future work in building out evidence-aware hallucination detection, with further testing against RAGTruth's ground-truth annotations needed to confirm increased overall hallucination detection accuracy. 
 
 
 \clearpage
